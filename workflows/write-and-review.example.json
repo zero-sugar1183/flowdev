@@ -1,0 +1,16 @@
+{
+  "name": "Gemini يكتب وClaude يراجع",
+  "steps": [
+    {
+      "id": "collab",
+      "type": "ai.loop",
+      "retries": 1,
+      "input": {
+        "task": "Write a JavaScript function isPalindrome(str) that ignores case, spaces and punctuation. Return only the code.",
+        "writer": { "type": "ai.gemini" },
+        "reviewer": { "type": "ai.gemini" },
+        "maxRounds": 3
+      }
+    }
+  ]
+}

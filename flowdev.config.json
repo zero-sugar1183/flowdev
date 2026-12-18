@@ -1,0 +1,5 @@
+{
+  "repos": ["zero-sugar1183/flowdev-test"],
+  "workflow": "workflows/pr-review.json",
+  "everyMinutes": 5
+}

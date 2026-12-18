@@ -1,0 +1,16 @@
+{
+  "name": "flowdev",
+  "version": "0.1.0",
+  "description": "Personal workflow automation engine: AI + JavaScript + GitHub",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/cli.js",
+    "watch": "node src/watch.js --config flowdev.config.json",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

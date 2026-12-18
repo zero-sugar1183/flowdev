@@ -1,0 +1,21 @@
+{
+  "name": "Hello (من غير مفاتيح AI)",
+  "steps": [
+    {
+      "id": "prepare",
+      "type": "code.js",
+      "input": {
+        "data": { "name": "FlowDev", "numbers": [3, 8, 5] },
+        "code": "return { greeting: 'Hello ' + data.name, total: data.numbers.reduce((a, b) => a + b, 0) };"
+      }
+    },
+    {
+      "id": "summary",
+      "type": "code.js",
+      "input": {
+        "data": "{{prepare.result}}",
+        "code": "return data.greeting + '! المجموع = ' + data.total;"
+      }
+    }
+  ]
+}
