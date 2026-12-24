@@ -1,0 +1,29 @@
+{
+  "name": "Morning digest of open pull requests",
+  "steps": [
+    {
+      "id": "prs",
+      "type": "github.pr.list",
+      "retries": 1,
+      "input": { "repo": "{{trigger.repo}}" }
+    },
+    {
+      "id": "report",
+      "type": "code.js",
+      "input": {
+        "data": { "repo": "{{trigger.repo}}", "prs": "{{prs.prs}}" },
+        "code": "const day = 86400000;\nconst now = Date.now();\nconst lines = data.prs.map((p) => {\n  const age = Math.floor((now - new Date(p.created).getTime()) / day);\n  return '- #' + p.number + ' ' + p.title + ' (' + p.author + ') - open ' + age + ' day(s)' + (p.draft ? ' [draft]' : '');\n});\nconst date = new Date().toISOString().slice(0, 10);\nconst body = lines.length ? lines.join('\\n') : 'No open pull requests.';\nreturn {\n  file: 'digest-' + date + '-' + data.repo.replace('/', '-') + '.md',\n  text: '# Open pull requests - ' + data.repo + '\\n\\nDate: ' + date + '\\n\\n' + body + '\\n',\n  summary: data.prs.length + ' open PR(s) in ' + data.repo\n};"
+      }
+    },
+    {
+      "id": "save",
+      "type": "file.write",
+      "input": { "name": "{{report.result.file}}", "content": "{{report.result.text}}" }
+    },
+    {
+      "id": "alert",
+      "type": "notify.desktop",
+      "input": { "title": "Morning digest", "message": "{{report.result.summary}}" }
+    }
+  ]
+}

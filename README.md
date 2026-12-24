@@ -21,6 +21,7 @@ No server, no domain, no webhooks: it runs on your own machine and polls.
 - **Writer / reviewer loop** (`ai.loop`) — one model writes, another reviews, repeat until approved or a round limit is hit.
 - **JavaScript step** (`code.js`) and **HTTP step** (`http.request`) for custom logic and any API.
 - **GitHub steps** — read PRs and diffs, list open PRs, post comments.
+- **Morning digest** — once a day (time configurable) it writes a Markdown report of open PRs to `reports/` and notifies you.
 - **Plugins** — drop a `.js` file in `plugins/` to add a new step type, no changes to the engine.
 - **Workflows are plain JSON files**, so they can live in version control.
 - **Zero dependencies**, 31 automated tests (`npm test`).
@@ -69,6 +70,14 @@ node src/watch.js --config flowdev.config.json --skip-existing
 
 **Windows:** `node src/install-startup.js` runs the watcher hidden at every sign-in (logs in `logs/watch.log`); `--remove` undoes it.
 
+### Morning digest
+
+Add `"digestAt": "09:00"` to `flowdev.config.json`. Once a day, after that time, the watcher writes `reports/digest-<date>-<repo>.md` (open PRs, who opened them, how long they have been open) and shows a notification. If the computer was off at that time, the digest is built as soon as it is back on. Build one right now with:
+
+```bash
+node src/watch.js --config flowdev.config.json --digest-now
+```
+
 ## Workflow format
 
 ```json
@@ -92,6 +101,8 @@ node src/watch.js --config flowdev.config.json --skip-existing
 | `code.js` | Run JavaScript (`data` in, `return` out) |
 | `http.request` | Call any HTTP API |
 | `github.pr.get` / `github.pr.list` / `github.comment` | Read PRs and comment |
+| `file.write` | Save text into the `reports/` folder (no paths outside it) |
+| `notify.desktop` | Windows desktop notification |
 
 ## Project layout
 

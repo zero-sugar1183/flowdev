@@ -55,9 +55,9 @@ test('surfaces GitHub errors', async () => {
 
 test('lists open PRs', async () => {
   const { listPrs } = await import('../src/steps/github.js');
-  mockFetch(() => ({ body: JSON.stringify([{ number: 3, title: 'x', draft: true, user: { login: 'u' }, head: { sha: 's' } }]) }));
+  mockFetch(() => ({ body: JSON.stringify([{ number: 3, title: 'x', draft: true, user: { login: 'u' }, head: { sha: 's' }, created_at: 'c', updated_at: 'u2', html_url: 'h' }]) }));
   const out = await listPrs.execute({ repo: 'me/r' }, { env });
-  assert.deepEqual(out.prs, [{ number: 3, title: 'x', draft: true, author: 'u', sha: 's' }]);
+  assert.deepEqual(out.prs, [{ number: 3, title: 'x', draft: true, author: 'u', sha: 's', created: 'c', updated: 'u2', url: 'h' }]);
 });
 
 test('PR info includes the head commit sha', async () => {

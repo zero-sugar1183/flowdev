@@ -81,6 +81,9 @@ export const listPrs = {
         draft: Boolean(p.draft),
         author: p.user?.login,
         sha: p.head?.sha,
+        created: p.created_at,
+        updated: p.updated_at,
+        url: p.html_url,
       })),
     };
   },

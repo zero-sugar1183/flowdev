@@ -1,5 +1,8 @@
 {
-  "repos": ["zero-sugar1183/flowdev-test"],
+  "repos": [
+    "zero-sugar1183/flowdev-test"
+  ],
   "workflow": "workflows/pr-review.json",
-  "everyMinutes": 5
+  "everyMinutes": 5,
+  "digestAt": "09:00"
 }

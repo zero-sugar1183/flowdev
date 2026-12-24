@@ -7,6 +7,7 @@ import { registerBuiltins } from './steps/index.js';
 import { loadState, saveState, markExisting, pollOnce } from './triggers/poll.js';
 import { notify } from './notify.js';
 import { acquireLock, touchLock, releaseLock, stopRunning } from './lock.js';
+import { runDigests } from './triggers/digest.js';
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -44,6 +45,27 @@ const log = (m) => {
 };
 
 loadEnv();
+
+const loadDigestWorkflow = () => JSON.parse(fs.readFileSync(cfg.digestWorkflow ?? 'workflows/digest.json', 'utf8'));
+const runLogged = async (wf, opts) => {
+  const run = await runWorkflow(wf, opts);
+  fs.mkdirSync('runs', { recursive: true });
+  fs.writeFileSync(`runs/run-${Date.now()}.json`, JSON.stringify(run, null, 2));
+  return run;
+};
+
+if (flag('--digest-now')) {
+  registerBuiltins();
+  await loadPlugins('plugins');
+  const made = await runDigests({
+    repos: cfg.repos, workflow: loadDigestWorkflow(), state: { prs: {} }, env: process.env,
+    runWorkflow: runLogged, log, force: true,
+    notify: (n) => notify(n.title, n.message),
+  });
+  log(`Built ${made} digest(s). Reports are in the reports folder.`);
+  process.exit(0);
+}
+
 const lock = acquireLock(LOCK);
 if (!lock.ok) {
   log(`Another watcher is already running (pid ${lock.pid}). Use: node src/watch.js --stop`);
@@ -100,6 +122,17 @@ while (true) {
         notify('FlowDev check failed', `${repo}: ${err.message}`);
         lastError.set(repo, err.message);
       }
+    }
+  }
+  if (cfg.digestAt) {
+    try {
+      await runDigests({
+        repos: cfg.repos, workflow: loadDigestWorkflow(), state, env: process.env,
+        runWorkflow: wrappedRun, at: cfg.digestAt, save, log,
+        notify: (n) => notify(n.title, n.message),
+      });
+    } catch (err) {
+      log(`digest error: ${err.message}`);
     }
   }
   if (flag('--once')) break;
