@@ -22,7 +22,7 @@
       "input": {
         "repo": "{{trigger.repo}}",
         "number": "{{trigger.pr}}",
-        "body": "Automated review (FlowDev + Gemini)\n\n{{review.output}}"
+        "body": "Automated review (FlowDev + Gemini) of commit {{pr.sha7}}\n\n{{review.output}}"
       }
     }
   ]

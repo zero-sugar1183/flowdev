@@ -21,15 +21,34 @@ export function saveState(file, state) {
 export async function markExisting({ repo, state, env, listPrs }) {
   const { prs } = await listPrs.execute({ repo }, { env });
   for (const pr of prs) {
-    state.prs[`${repo}#${pr.number}`] ??= { status: 'skipped', attempts: 0, at: new Date().toISOString() };
+    state.prs[`${repo}#${pr.number}`] ??= {
+      status: 'skipped', attempts: 0, reviews: 0, sha: pr.sha, at: new Date().toISOString(),
+    };
   }
   return prs.length;
+}
+
+// يقرر: نراجع الـ PR ده دلوقتي ولا لأ؟
+//  - PR جديد: نراجع
+//  - نفس آخر commit اتراجع: لأ
+//  - commit جديد اتضاف: نراجع من جديد (لحد حد أقصى عشان التكلفة)
+//  - فشل قبل كده: نحاول تاني لحد maxAttempts لنفس الـ commit
+export function decide(rec, pr, { maxAttempts, maxReviews }) {
+  if (!rec) return { run: true, attempts: 1 };
+  const finished = rec.status === 'done' || rec.status === 'skipped';
+  // سجل قديم من غير sha: نسجل الـ sha الحالي من غير مراجعة
+  if (rec.sha === undefined && finished && pr.sha !== undefined) return { adopt: true };
+  const newCommits = rec.sha !== pr.sha;
+  if (newCommits && (rec.reviews ?? 0) >= maxReviews) return { capped: true };
+  if (finished) return newCommits ? { run: true, attempts: 1 } : { skip: true };
+  if (newCommits) return { run: true, attempts: 1 };
+  return rec.attempts >= maxAttempts ? { skip: true } : { run: true, attempts: rec.attempts + 1 };
 }
 
 // فحص واحد: يجيب الـ PRs المفتوحة ويراجع الجديد بس
 export async function pollOnce({
   repo, workflow, state, env, runWorkflow, listPrs,
-  save = () => {}, log = console.log, notify = () => {}, maxAttempts = 3,
+  save = () => {}, log = console.log, notify = () => {}, maxAttempts = 3, maxReviews = 5,
 }) {
   const { prs } = await listPrs.execute({ repo }, { env });
   let processed = 0;
@@ -37,25 +56,40 @@ export async function pollOnce({
     if (pr.draft) continue;
     const key = `${repo}#${pr.number}`;
     const rec = state.prs[key];
-    if (rec && (rec.status === 'done' || rec.status === 'skipped' || rec.attempts >= maxAttempts)) continue;
+    const d = decide(rec, pr, { maxAttempts, maxReviews });
 
-    const attempts = (rec?.attempts ?? 0) + 1;
+    if (d.adopt) { rec.sha = pr.sha; save(); continue; }
+    if (d.capped) {
+      if (!rec.capped) {
+        rec.capped = true;
+        save();
+        log(`${key}: reached the limit of ${maxReviews} reviews, ignoring new commits.`);
+      }
+      continue;
+    }
+    if (!d.run) continue;
+
+    const reviews = rec?.reviews ?? 0;
+    const sha7 = (pr.sha ?? '').slice(0, 7);
     // نسجل المحاولة قبل التشغيل، عشان لو البرنامج اتقفل نصها منكررش للأبد
-    state.prs[key] = { status: 'running', attempts, at: new Date().toISOString() };
+    state.prs[key] = { status: 'running', attempts: d.attempts, reviews, sha: pr.sha, at: new Date().toISOString() };
     save();
-    log(`Reviewing ${key} (attempt ${attempts}): ${pr.title}`);
+    log(`Reviewing ${key}${sha7 ? ` @${sha7}` : ''} (attempt ${d.attempts}${reviews ? `, review #${reviews + 1}` : ''}): ${pr.title}`);
 
     const run = await runWorkflow(workflow, { trigger: { repo, pr: String(pr.number) }, env });
+    const ok = run.status === 'success';
     state.prs[key] = {
-      status: run.status === 'success' ? 'done' : 'failed',
-      attempts,
+      status: ok ? 'done' : 'failed',
+      attempts: d.attempts,
+      reviews: reviews + (ok ? 1 : 0),
+      sha: pr.sha,
       at: new Date().toISOString(),
-      ...(run.status === 'success' ? {} : { error: run.steps.at(-1)?.error }),
+      ...(ok ? {} : { error: run.steps.at(-1)?.error }),
     };
     save();
-    log(`  ${run.status === 'success' ? 'OK' : 'FAILED: ' + state.prs[key].error}`);
+    log(`  ${ok ? 'OK' : 'FAILED: ' + state.prs[key].error}`);
     notify(
-      run.status === 'success'
+      ok
         ? { ok: true, title: 'PR reviewed', message: `${key}: ${pr.title}` }
         : { ok: false, title: 'PR review failed', message: `${key}: ${state.prs[key].error}` }
     );

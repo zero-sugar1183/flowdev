@@ -59,3 +59,14 @@ test('lists open PRs', async () => {
   const out = await listPrs.execute({ repo: 'me/r' }, { env });
   assert.deepEqual(out.prs, [{ number: 3, title: 'x', draft: true, author: 'u', sha: 's' }]);
 });
+
+test('PR info includes the head commit sha', async () => {
+  mockFetch((url, o) =>
+    o.headers.accept.includes('diff')
+      ? { body: 'd' }
+      : { body: JSON.stringify({ title: 'T', head: { sha: 'abcdef1234567890' } }) }
+  );
+  const out = await getPr.execute({ repo: 'me/r', number: 1 }, { env });
+  assert.equal(out.sha, 'abcdef1234567890');
+  assert.equal(out.sha7, 'abcdef1');
+});

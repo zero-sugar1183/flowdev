@@ -88,7 +88,7 @@ while (true) {
     try {
       const r = await pollOnce({
         repo, workflow, state, env: process.env,
-        runWorkflow: wrappedRun, listPrs, save, log,
+        runWorkflow: wrappedRun, listPrs, save, log, maxReviews: cfg.maxReviewsPerPr ?? 5,
         notify: (n) => notify(n.title, n.message),
       });
       log(`${repo}: checked ${r.checked} open PR(s), reviewed ${r.processed} new.`);

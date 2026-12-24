@@ -43,6 +43,8 @@ export const getPr = {
       body: info.body ?? '',
       author: info.user?.login,
       url: info.html_url,
+      sha: info.head?.sha,
+      sha7: (info.head?.sha ?? '').slice(0, 7),
       diff: diff.slice(0, maxDiffChars),
       truncated: diff.length > maxDiffChars,
     };
