@@ -16,23 +16,43 @@ export function digestDue(now, at, lastDate) {
 
 export async function runDigests({
   repos, workflow, state, env, runWorkflow, at,
-  save = () => {}, log = console.log, notify = () => {}, now = new Date(), force = false,
+  save = () => {}, log = console.log, notify = () => {}, now = new Date(),
+  force = false, maxFailures = 3,
 }) {
   state.digests ??= {};
+  state.digestFails ??= {};
+  const today = localDate(now);
   let made = 0;
+
   for (const repo of repos) {
-    if (!force && !digestDue(now, at, state.digests[repo])) continue;
+    const f = state.digestFails[repo];
+    const fails = f?.date === today ? f.n : 0;
+    if (!force && (fails >= maxFailures || !digestDue(now, at, state.digests[repo]))) continue;
+
     log(`Building digest for ${repo}...`);
     const run = await runWorkflow(workflow, { trigger: { repo }, env });
-    // نسجل إننا جربنا النهارده حتى لو فشل، عشان منكررش كل 5 دقايق
-    if (!force) { state.digests[repo] = localDate(now); save(); }
+
     if (run.status === 'success') {
+      if (!force) {
+        state.digests[repo] = today;
+        delete state.digestFails[repo];
+        save();
+      }
       log(`  digest saved: ${run.steps.find((s) => s.id === 'save')?.output?.path}`);
       made++;
     } else {
+      // فشل (غالباً النت لسه مرجعش بعد ما الجهاز صحي): نعيد المحاولة في الفحص الجاي،
+      // وإحنا بنبلّغ بإشعار بس لو استنفدنا المحاولات
       const error = run.steps.at(-1)?.error;
-      log(`  digest FAILED: ${error}`);
-      notify({ title: 'Digest failed', message: `${repo}: ${error}` });
+      const n = fails + 1;
+      if (!force) {
+        state.digestFails[repo] = { date: today, n };
+        save();
+      }
+      log(`  digest FAILED (${force ? 'manual' : `try ${n}/${maxFailures}`}): ${error}`);
+      if (force || n >= maxFailures) {
+        notify({ title: 'Digest failed', message: `${repo}: ${error}` });
+      }
     }
   }
   return made;

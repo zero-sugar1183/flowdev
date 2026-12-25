@@ -45,3 +45,10 @@ export function stopRunning(file) {
   }
   return null;
 }
+
+// حالة المراقب (شغال ولا لأ) من غير ما نغيّر حاجة
+export function lockStatus(file) {
+  const pid = readPid(file);
+  const running = Boolean(pid && alive(pid) && !writtenBeforeBoot(file));
+  return { running, pid: running ? pid : null };
+}

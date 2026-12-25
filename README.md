@@ -78,6 +78,16 @@ Add `"digestAt": "09:00"` to `flowdev.config.json`. Once a day, after that time,
 node src/watch.js --config flowdev.config.json --digest-now
 ```
 
+### Dashboard
+
+A small local web dashboard (Arabic, right-to-left, read-only) shows whether the watcher is running, every PR and its review status, daily reports, recent runs and the watcher log:
+
+```bash
+node src/ui.js --open     # then it opens http://localhost:4317
+```
+
+It listens on `127.0.0.1` only, never reads `.env`, and renders all data as plain text.
+
 ## Workflow format
 
 ```json

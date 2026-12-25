@@ -29,15 +29,38 @@ test('runDigests builds once per repo per day, and force ignores the schedule', 
   assert.equal(await runDigests({ ...base, state: { prs: {} }, now: at(7, 0), force: true }), 2);
 });
 
-test('a failed digest is reported and not retried the same day', async () => {
+test('a failed digest is retried (up to 3 times a day) and reported once at the end', async () => {
   const sent = [];
-  const runWorkflow = async () => ({ status: 'failed', steps: [{ error: 'boom' }] });
+  let runs = 0;
+  const runWorkflow = async () => { runs++; return { status: 'failed', steps: [{ error: 'fetch failed' }] }; };
+  const state = { prs: {} };
+  const base = { repos: ['a/b'], workflow: {}, state, env: {}, runWorkflow, at: '09:00', log() {}, now: at(10, 0), notify: (n) => sent.push(n) };
+  for (let i = 0; i < 6; i++) await runDigests(base);
+  assert.equal(runs, 3);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].message, /fetch failed/);
+  // يوم تاني: بيحاول من جديد
+  await runDigests({ ...base, now: new Date(2026, 11, 25, 10, 0) });
+  assert.equal(runs, 4);
+});
+
+test('a digest that fails once (no network yet) succeeds on the next check', async () => {
+  const sent = [];
+  let runs = 0;
+  const runWorkflow = async () => {
+    runs++;
+    return runs === 1
+      ? { status: 'failed', steps: [{ error: 'fetch failed' }] }
+      : { status: 'success', steps: [{ id: 'save', output: { path: 'p' } }] };
+  };
   const state = { prs: {} };
   const base = { repos: ['a/b'], workflow: {}, state, env: {}, runWorkflow, at: '09:00', log() {}, now: at(10, 0), notify: (n) => sent.push(n) };
   assert.equal(await runDigests(base), 0);
-  await runDigests(base);
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].message, /boom/);
+  assert.equal(await runDigests(base), 1);
+  assert.equal(await runDigests(base), 0);
+  assert.equal(runs, 2);
+  assert.equal(sent.length, 0);
+  assert.equal(state.digests['a/b'], localDate(at(10, 0)));
 });
 
 test('file.write keeps files inside the reports folder', async () => {
